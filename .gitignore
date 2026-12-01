@@ -1,0 +1,35 @@
+# --- Maven -------------------------------------------------------------------
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# --- IDE ---------------------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+.factorypath
+
+# --- Systeme -----------------------------------------------------------------
+.DS_Store
+Thumbs.db
+
+# --- Secrets locaux ----------------------------------------------------------
+.env
+.env.*
+*.env
+application-local.properties
+*.pem
+*.key
+
+# --- Divers ------------------------------------------------------------------
+*.log
+*.tmp
+trivy-results.sarif
+gitleaks-report.*
+results.sarif
