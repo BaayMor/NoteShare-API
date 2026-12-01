@@ -83,7 +83,7 @@ jobs:
 
   # ---------------------------------------------------------------------------
   # 3. Analyse statique de qualite et de securite (SonarCloud)
-  #    Le job est ignore si le secret SONAR_TOKEN n'est pas configure.
+  #    L'etape d'analyse est ignoree si le secret SONAR_TOKEN n'est pas configure.
   # ---------------------------------------------------------------------------
   sonar:
     name: SonarCloud (SAST)
@@ -92,7 +92,6 @@ jobs:
     timeout-minutes: 15
     env:
       SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
-    if: ${{ env.SONAR_TOKEN != '' }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -118,6 +117,7 @@ jobs:
         run: mvn -B -ntp clean verify
 
       - name: SonarCloud Scan
+        if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@v5
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
@@ -201,7 +201,7 @@ jobs:
         run: docker build -t "$DOCKER_IMAGE:scan" .
 
       - name: Trivy - rapport lisible (table)
-        uses: aquasecurity/trivy-action@0.20.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: ${{ env.DOCKER_IMAGE }}:scan
           format: 'table'
@@ -211,7 +211,7 @@ jobs:
           exit-code: '0'
 
       - name: Trivy - rapport SARIF
-        uses: aquasecurity/trivy-action@0.20.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: ${{ env.DOCKER_IMAGE }}:scan
           format: 'sarif'
@@ -232,7 +232,7 @@ jobs:
 
       # Porte de securite : le pipeline echoue si CRITICAL/HIGH corrigeable
       - name: Trivy - quality gate
-        uses: aquasecurity/trivy-action@0.20.0
+        uses: aquasecurity/trivy-action@v0.28.0
         with:
           image-ref: ${{ env.DOCKER_IMAGE }}:scan
           format: 'table'
