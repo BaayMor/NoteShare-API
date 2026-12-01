@@ -1,0 +1,272 @@
+name: CI/CD - NoteShare API
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOCKER_IMAGE: morrseck/noteshare-api
+  JAVA_VERSION: '21'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. Detection de secrets dans le code et l'historique Git
+  # ---------------------------------------------------------------------------
+  secrets-scan:
+    name: Gitleaks (secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload Gitleaks report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gitleaks-report
+          path: results.sarif
+          if-no-files-found: warn
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # 2. Compilation et tests unitaires
+  # ---------------------------------------------------------------------------
+  build:
+    name: Build & Test (Maven)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Build and run tests
+        run: mvn -B -ntp clean verify
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: surefire-reports
+          path: target/surefire-reports/
+          if-no-files-found: warn
+          retention-days: 7
+
+  # ---------------------------------------------------------------------------
+  # 3. Analyse statique de qualite et de securite (SonarCloud)
+  #    Le job est ignore si le secret SONAR_TOKEN n'est pas configure.
+  # ---------------------------------------------------------------------------
+  sonar:
+    name: SonarCloud (SAST)
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 15
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    if: ${{ env.SONAR_TOKEN != '' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK ${{ env.JAVA_VERSION }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: temurin
+          cache: maven
+
+      - name: Cache Sonar packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.sonar/cache
+          key: ${{ runner.os }}-sonar
+          restore-keys: ${{ runner.os }}-sonar
+
+      # Les classes et le rapport de couverture doivent exister dans ce job
+      - name: Compile and test before analysis
+        run: mvn -B -ntp clean verify
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@v5
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          args: >
+            -Dsonar.host.url=https://sonarcloud.io
+            -Dsonar.organization=${{ secrets.SONAR_ORGANIZATION }}
+            -Dsonar.projectKey=${{ secrets.SONAR_PROJECT_KEY }}
+            -Dsonar.sources=src/main/java
+            -Dsonar.tests=src/test/java
+            -Dsonar.java.binaries=target/classes
+            -Dsonar.coverage.jacoco.xmlReportPaths=target/site/jacoco/jacoco.xml
+
+  # ---------------------------------------------------------------------------
+  # 4. Construction de l'image Docker + test de fumee (l'app doit repondre)
+  # ---------------------------------------------------------------------------
+  docker:
+    name: Docker build & smoke test
+    runs-on: ubuntu-latest
+    needs: build
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t "$DOCKER_IMAGE:ci" .
+
+      - name: Image details
+        run: docker image ls "$DOCKER_IMAGE:ci"
+
+      - name: Run container and verify the API answers
+        run: |
+          docker run -d --name noteshare-smoke \
+            -p 8080:8080 \
+            -e NOTESHARE_API_KEY=ci-test-key \
+            "$DOCKER_IMAGE:ci"
+
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8080/actuator/health | grep -q '"status":"UP"'; then
+              echo "API UP after $((i * 2))s"
+              break
+            fi
+            sleep 2
+          done
+
+          echo "--- POST /api/notes ---"
+          curl -fsS -X POST http://localhost:8080/api/notes \
+            -H 'Content-Type: application/json' \
+            -H 'X-API-Key: ci-test-key' \
+            -d '{"content":"smoke test","ttlMinutes":5}'
+
+          echo
+          echo "--- /actuator/health ---"
+          curl -fsS http://localhost:8080/actuator/health
+
+          echo
+          echo "--- container logs ---"
+          docker logs noteshare-smoke
+
+      - name: Stop and remove container
+        if: always()
+        run: |
+          docker stop noteshare-smoke || true
+          docker rm noteshare-smoke || true
+
+  # ---------------------------------------------------------------------------
+  # 5. Analyse des vulnerabilites de l'image (Trivy)
+  # ---------------------------------------------------------------------------
+  trivy:
+    name: Trivy (vulnerabilites image)
+    runs-on: ubuntu-latest
+    needs: docker
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Docker image
+        run: docker build -t "$DOCKER_IMAGE:scan" .
+
+      - name: Trivy - rapport lisible (table)
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: ${{ env.DOCKER_IMAGE }}:scan
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          exit-code: '0'
+
+      - name: Trivy - rapport SARIF
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: ${{ env.DOCKER_IMAGE }}:scan
+          format: 'sarif'
+          output: 'trivy-results.sarif'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          exit-code: '0'
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-report
+          path: trivy-results.sarif
+          if-no-files-found: warn
+          retention-days: 7
+
+      # Porte de securite : le pipeline echoue si CRITICAL/HIGH corrigeable
+      - name: Trivy - quality gate
+        uses: aquasecurity/trivy-action@0.20.0
+        with:
+          image-ref: ${{ env.DOCKER_IMAGE }}:scan
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          exit-code: '1'
+
+  # ---------------------------------------------------------------------------
+  # 6. Publication de l'image sur Docker Hub (main uniquement, tout est vert)
+  # ---------------------------------------------------------------------------
+  push:
+    name: Push Docker Hub
+    runs-on: ubuntu-latest
+    needs: [ secrets-scan, build, docker, trivy ]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and tag image
+        run: |
+          docker build \
+            -t "$DOCKER_IMAGE:latest" \
+            -t "$DOCKER_IMAGE:${GITHUB_SHA::7}" .
+
+      - name: Push image
+        run: |
+          docker push "$DOCKER_IMAGE:latest"
+          docker push "$DOCKER_IMAGE:${GITHUB_SHA::7}"
