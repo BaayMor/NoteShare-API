@@ -142,20 +142,39 @@ docker compose up -d
 > Le port 3001 est celui du `docker-compose.yml` (`3001:3000`). Certains énoncés indiquent
 > 3000 : c'est une coquille, le port 3000 n'est pas exposé.
 
-### Configurer Grafana
+### Dashboard prêt à l'emploi
 
-1. **Connections → Data sources → Prometheus**
-2. URL : `http://prometheus:9090` → **Save & test**
-3. **Dashboards → New → Import** → ID **11378** (*Spring Boot 2.1+ / JVM Micrometer*)
+Grafana est **provisionné automatiquement** : aucune manipulation manuelle.
 
-Un panneau personnalisé utile pour le rapport :
+- Datasource `Prometheus` (uid `prometheus`, URL `http://prometheus:9090`) déclarée dans
+  `monitoring/grafana/provisioning/datasources/prometheus.yml`
+- Dashboard **« NoteShare API — Vue d'ensemble »** (uid `noteshare-overview`) chargé depuis
+  `monitoring/grafana/dashboards/noteshare.json`, dans le dossier **NoteShare**
+- Il s'ouvre directement après connexion (`GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH`)
+
+| Panneau | Requête PromQL |
+|---|---|
+| Notes créées (total) | `sum(noteshare_notes_creation_total)` |
+| Notes actives | `sum(noteshare_notes_active)` |
+| Requêtes HTTP / min | `sum(rate(http_server_requests_seconds_count[5m])) * 60` |
+| Réponses 4xx/5xx / min | `sum(rate(http_server_requests_seconds_count{status=~"4..\|5.."}[5m])) * 60` |
+| Créations / min | `sum(rate(noteshare_notes_creation_total[$__rate_interval])) * 60` |
+| Accès / min par résultat | `sum by (result) (rate(noteshare_notes_accessed_total[$__rate_interval])) * 60` |
+| Latence HTTP p95 | `histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket[5m]))) * 1000` |
+| Mémoire JVM (heap) | `sum(jvm_memory_used_bytes{area="heap"}) / 1024 / 1024` |
+
+Un panneau utile pour le rapport (détection d'énumération d'identifiants) :
 
 ```promql
 sum(rate(noteshare_notes_accessed_total{result="missing"}[5m]))
 ```
 
-Cette courbe montre les tentatives de lecture de notes inexistantes — un indicateur
-d'énumération / scan d'identifiants.
+Vérification rapide du provisioning :
+
+```bash
+curl -u admin:admin http://localhost:3001/api/dashboards/uid/noteshare-overview
+curl http://localhost:9090/api/v1/targets   # job noteshare-api = "up"
+```
 
 ---
 
@@ -345,7 +364,12 @@ NoteShare-API/
 ├── .github/workflows/ci.yml     # pipeline 6 jobs
 ├── monitoring/
 │   ├── docker-compose.yml       # Prometheus 9090 + Grafana 3001
-│   └── prometheus.yml           # scrape /actuator/prometheus
+│   ├── prometheus.yml           # scrape /actuator/prometheus
+│   └── grafana/
+│       ├── provisioning/
+│       │   ├── datasources/prometheus.yml
+│       │   └── dashboards/dashboards.yml
+│       └── dashboards/noteshare.json  # 8 panneaux prêts à l'emploi
 ├── src/main/java/com/baaymor/noteshare/
 │   ├── NoteShareApplication.java
 │   ├── Note.java
