@@ -2,7 +2,9 @@ name: CI/CD - NoteShare API
 
 on:
   push:
-    branches: [ main ]
+    # main = pipeline de reference (vert)
+    # demo/v1-insecure = declenchement volontaire pour la demonstration TP2 (rouge)
+    branches: [ main, demo/v1-insecure ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
