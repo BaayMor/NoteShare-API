@@ -29,7 +29,7 @@ pipeline CI/CD sécurisé (Gitleaks, Trivy, SonarCloud) et supervision Prometheu
 | Élément | Version |
 |---|---|
 | Java | 21 |
-| Spring Boot | 3.3.5 |
+| Spring Boot | 3.5.14 |
 | Build | Maven (wrapper-less, `mvn`) |
 | Image de base runtime | `eclipse-temurin:21-jre-alpine` |
 | Supervision | Actuator + Micrometer + Prometheus + Grafana |

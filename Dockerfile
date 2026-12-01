@@ -14,7 +14,9 @@ RUN mvn -B -q clean package -DskipTests
 FROM eclipse-temurin:21-jre-alpine
 
 # Utilisateur non privilegie (bonne pratique securite)
-RUN addgroup -S app && adduser -S app -G app
+# apk upgrade : applique les correctifs de securite des paquets Alpine (openssl, etc.)
+RUN apk upgrade --no-cache \
+ && addgroup -S app && adduser -S app -G app
 
 WORKDIR /app
 COPY --from=build /build/target/noteshare-api-*.jar app.jar

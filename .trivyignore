@@ -1,0 +1,20 @@
+# =============================================================================
+# Exceptions de securite documentees (risk acceptance)
+# =============================================================================
+# Format : un identifiant CVE par ligne. Chaque exception doit etre justifiee
+# et revue regulierement (revue trimestrielle ou a chaque montee de version).
+#
+# CVE-2026-47884 (CRITICAL) - spring-webmvc : execution de code via XsltView
+#   -> Aucune version corrigee sur la branche Spring Framework 6.2.x
+#      (correctif publie uniquement en 7.0.x, donc Spring Boot 4).
+#   -> L'application n'utilise pas de vue XSLT (API REST JSON uniquement),
+#      la surface d'attaque est donc nulle.
+#   -> Action de suivi : migration vers Spring Boot 4 planifiee ; exception
+#      a retirer des que la version 6.2.x corrigee est publiee.
+#
+# CVE-2026-47890 (CRITICAL) - spring-webmvc : corruption de flux SSE avec vue
+#   -> Meme situation : correctif uniquement en Spring Framework 7.0.x.
+#   -> Aucun endpoint SSE ni rendu de vue dans l'application.
+#
+CVE-2026-47884
+CVE-2026-47890

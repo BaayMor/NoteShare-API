@@ -116,6 +116,20 @@ jobs:
       - name: Compile and test before analysis
         run: mvn -B -ntp clean verify
 
+      # Verifie que le projet existe cote SonarCloud avant de lancer l'analyse
+      - name: Check SonarCloud project
+        env:
+          TOKEN_CHECK: ${{ secrets.SONAR_TOKEN }}
+        run: |
+          echo "organization=${{ secrets.SONAR_ORGANIZATION }} projectKey=${{ secrets.SONAR_PROJECT_KEY }}"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -u "$TOKEN_CHECK:" \
+            "https://sonarcloud.io/api/projects/search?projects=${{ secrets.SONAR_PROJECT_KEY }}")
+          echo "SonarCloud API HTTP $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Projet SonarCloud introuvable (HTTP $code). Verifie SONAR_ORGANIZATION / SONAR_PROJECT_KEY et que le projet est bien importe sur sonarcloud.io."
+            exit 1
+          fi
+
       - name: SonarCloud Scan
         if: env.SONAR_TOKEN != ''
         uses: SonarSource/sonarqube-scan-action@v6
@@ -207,6 +221,7 @@ jobs:
           format: 'table'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          trivyignores: '.trivyignore'
           vuln-type: 'os,library'
           exit-code: '0'
 
@@ -218,6 +233,7 @@ jobs:
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          trivyignores: '.trivyignore'
           vuln-type: 'os,library'
           exit-code: '0'
 
@@ -238,6 +254,7 @@ jobs:
           format: 'table'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+          trivyignores: '.trivyignore'
           vuln-type: 'os,library'
           exit-code: '1'
 
