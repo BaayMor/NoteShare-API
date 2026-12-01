@@ -1,0 +1,14 @@
+# =============================================================================
+# Faux positifs Gitleaks (documentes)
+# =============================================================================
+# Format d'une ligne : <commit_sha>:<fichier>:<regle>:<ligne>
+#
+# Ces deux occurrences sont des commandes curl illustratives dans le workflow
+# CI (variables d'environnement, aucune valeur secrete reelle). Le code a
+# depuis ete reformule pour ne plus declencher les regles ; ces entrees ne
+# concernent que l'historique Git.
+#
+# 4d1f198 - curl-auth-header : en-tete X-API-Key avec une cle de test CI
+# 47351e1 - curl-auth-user   : curl -u avec un jeton lu depuis les secrets
+4d1f1987b4e38e7a9a0aef5dffd78df30b887b5d:.github/workflows/ci.yml:curl-auth-header:169
+47351e1e6d27b3cc25862942192501ebe0d848ef:.github/workflows/ci.yml:curl-auth-user:125

@@ -120,13 +120,21 @@ jobs:
       - name: Check SonarCloud project
         env:
           TOKEN_CHECK: ${{ secrets.SONAR_TOKEN }}
+          SONAR_ORG: ${{ secrets.SONAR_ORGANIZATION }}
+          SONAR_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
         run: |
-          echo "organization=${{ secrets.SONAR_ORGANIZATION }} projectKey=${{ secrets.SONAR_PROJECT_KEY }}"
-          code=$(curl -s -o /dev/null -w '%{http_code}' -u "$TOKEN_CHECK:" \
-            "https://sonarcloud.io/api/projects/search?projects=${{ secrets.SONAR_PROJECT_KEY }}")
+          echo "organization=$SONAR_ORG projectKey=$SONAR_KEY"
+          AUTH_HEADER="Authorization: Bearer $TOKEN_CHECK"
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "$AUTH_HEADER" \
+            "https://sonarcloud.io/api/projects/search?projects=$SONAR_KEY")
           echo "SonarCloud API HTTP $code"
           if [ "$code" != "200" ]; then
-            echo "::error::Projet SonarCloud introuvable (HTTP $code). Verifie SONAR_ORGANIZATION / SONAR_PROJECT_KEY et que le projet est bien importe sur sonarcloud.io."
+            echo "::error::SonarCloud: HTTP $code (token invalide ou API indisponible)"
+            exit 1
+          fi
+          if ! curl -s -H "$AUTH_HEADER" \
+            "https://sonarcloud.io/api/projects/search?projects=$SONAR_KEY" | grep -q "\"key\":\"$SONAR_KEY\""; then
+            echo "::error::Projet SonarCloud '$SONAR_KEY' introuvable. Importe le depot sur sonarcloud.io puis verifie SONAR_ORGANIZATION / SONAR_PROJECT_KEY."
             exit 1
           fi
 
@@ -165,10 +173,12 @@ jobs:
         run: docker image ls "$DOCKER_IMAGE:ci"
 
       - name: Run container and verify the API answers
+        env:
+          CI_API_KEY: ci-test-key
         run: |
           docker run -d --name noteshare-smoke \
             -p 8080:8080 \
-            -e NOTESHARE_API_KEY=ci-test-key \
+            -e NOTESHARE_API_KEY="$CI_API_KEY" \
             "$DOCKER_IMAGE:ci"
 
           for i in $(seq 1 30); do
@@ -180,9 +190,10 @@ jobs:
           done
 
           echo "--- POST /api/notes ---"
+          API_HEADER="X-API-Key: $CI_API_KEY"
           curl -fsS -X POST http://localhost:8080/api/notes \
             -H 'Content-Type: application/json' \
-            -H 'X-API-Key: ci-test-key' \
+            -H "$API_HEADER" \
             -d '{"content":"smoke test","ttlMinutes":5}'
 
           echo
