@@ -212,8 +212,10 @@ Le job `sonar` est ignoré automatiquement si `SONAR_TOKEN` n'est pas défini.
 
 La branche `demo/v1-insecure` contient **volontairement** deux failles pédagogiques :
 
-1. une clé d'API écrite en dur dans `ApiKeyFilter` → **Gitleaks échoue** ;
-2. un `Dockerfile` basé sur `openjdk:11-slim` (image obsolète) → **Trivy remonte des CVE**.
+1. une clé d'API `api_key` à haute entropie écrite en dur dans `ApiKeyFilter`
+   (clé « de secours » qui contourne la configuration) → **Gitleaks échoue** ;
+2. un `Dockerfile` basé sur `eclipse-temurin:21-jre-alpine-3.20` sans `apk upgrade`
+   (image non patchée) → **Trivy remonte des CVE `HIGH`**.
 
 Elle sert à produire les captures « pipeline rouge » demandées dans les comptes rendus.
 La branche `main`, elle, reste propre et doit rester verte.
