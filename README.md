@@ -175,6 +175,30 @@ Fichier : `.github/workflows/ci.yml`
 Artifacts produits : `gitleaks-report` (`results.sarif`), `surefire-reports`,
 `trivy-report` (`trivy-results.sarif`).
 
+### Résultats mesurés sur `main`
+
+| Indicateur | Valeur |
+|---|---|
+| Jobs | **6/6 verts** |
+| Tests unitaires | 5/5 |
+| Couverture (SonarCloud) | 80,3 % des lignes, 59,4 % des branches |
+| Quality Gate | **OK** |
+| Bugs / vulnérabilités / code smells | 0 / 0 / 0 |
+| Duplication | 0,0 % |
+| Vulnérabilités image (Trivy) | 0 |
+| Image Docker publiée | `morrseck/noteshare-api:latest` (~101 Mo compressée) |
+
+### Résultats de la démonstration TP2 (PR `demo/v1-insecure` → `main`)
+
+| Job | Résultat | Cause |
+|---|---|---|
+| **Gitleaks** | ❌ | clé `api_key` en dur (`generic-api-key`) |
+| Build & Test | ✅ | le code compile et les tests passent |
+| SonarCloud | ✅ | analyse de la PR |
+| Docker | ✅ | l'image démarre et répond |
+| **Trivy** | ❌ | CVE `CRITICAL`/`HIGH` dans l'image de base non patchée |
+| Push Docker Hub | ⏭️ | jamais publié depuis une PR |
+
 Le job `sonar` est ignoré automatiquement si `SONAR_TOKEN` n'est pas défini.
 
 > ⚠️ **SonarCloud : désactiver l'analyse automatique.** Sur un projet GitHub, SonarCloud
@@ -212,8 +236,10 @@ Le job `sonar` est ignoré automatiquement si `SONAR_TOKEN` n'est pas défini.
 
 La branche `demo/v1-insecure` contient **volontairement** deux failles pédagogiques :
 
-1. une clé d'API écrite en dur dans `ApiKeyFilter` → **Gitleaks échoue** ;
-2. un `Dockerfile` basé sur `openjdk:11-slim` (image obsolète) → **Trivy remonte des CVE**.
+1. une clé `api_key` à haute entropie écrite en dur dans `ApiKeyFilter` (clé « de
+   secours » qui contourne la configuration) → **Gitleaks échoue** ;
+2. un `Dockerfile` basé sur `eclipse-temurin:21-jre-alpine-3.20` sans `apk upgrade`
+   (image non patchée) → **Trivy remonte des CVE `HIGH` et `CRITICAL`**.
 
 Elle sert à produire les captures « pipeline rouge » demandées dans les comptes rendus.
 La branche `main`, elle, reste propre et doit rester verte.
@@ -240,8 +266,17 @@ tokens GitHub, mots de passe, clés privées) via des expressions régulières e
 d'entropie. Il échoue le build avant même que le secret ne soit publié.
 
 **Pourquoi le pipeline a-t-il échoué ?**
-Parce que le faux token `ghp_...` correspond à une règle de détection Gitleaks. Le job
-`secrets-scan` retourne un code de sortie non nul, ce qui bloque les jobs suivants.
+La branche `demo/v1-insecure` contient une clé `api_key` écrite en dur (mot-clé + valeur à
+haute entropie). Gitleaks la classe `generic-api-key`, `secrets-scan` renvoie un code de
+sortie non nul et la Pull Request ne peut pas être fusionnée.
+
+> ℹ️ **Portée du scan.** En mode `push`, `gitleaks-action` ne scanne que les commits poussés
+> (`before..after`) ; en mode PR, il scanne `base...head`. Un scan de tout l'historique se
+> fait en local avec `gitleaks detect --source . --log-opts=--all`.
+>
+> ℹ️ **GitHub Push Protection.** Une première version de la démo utilisait une clé au format
+> Stripe (`sk_live_…`) : GitHub a refusé le push (`GH013`) avant même le pipeline. C'est la
+> deuxième barrière, côté plateforme, en complément de Gitleaks côté CI.
 
 **Quels problèmes Gitleaks empêche-t-il ?**
 La fuite d'identifiants dans un dépôt (public ou privé) : clés cloud, tokens CI, mots de
