@@ -1,0 +1,12 @@
+target/
+.git/
+.gitignore
+.idea/
+.vscode/
+*.md
+monitoring/
+.github/
+trivy-results.sarif
+results.sarif
+Dockerfile
+.dockerignore
