@@ -162,25 +162,26 @@ jobs:
           print(f"Projet SonarCloud '{key}' valide.")
           PY
 
-      # SonarCloud refuse une analyse CI si l'analyse automatique est active.
-      # On la desactive via l'API (necessite un token avec les droits admin).
-      - name: Allow CI-based analysis
+      # SonarCloud refuse une analyse CI tant que l'analyse automatique est active.
+      # On tente de la desactiver via l'API, puis on verifie l'etat reel.
+      - name: Check analysis method
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
         run: |
-          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
-            -H "Authorization: Bearer $SONAR_TOKEN" \
-            "https://sonarcloud.io/api/autoscan/activation?project=$SONAR_KEY&enable=false")
-          echo "Desactivation de l'analyse automatique -> HTTP $code"
-          case "$code" in
-            200|204) echo "Analyse CI autorisee." ;;
-            400) echo "Analyse automatique deja desactivee." ;;
-            *)
-              echo "::warning::Impossible de desactiver l'analyse automatique (HTTP $code)."
-              echo "::warning::Desactive-la manuellement : SonarCloud > projet > Administration > Analysis Method."
-              ;;
-          esac
+          curl -s -o /dev/null -X POST -H "Authorization: Bearer $SONAR_TOKEN" \
+            "https://sonarcloud.io/api/autoscan/activation?project=$SONAR_KEY&enable=false" || true
+
+          state=$(curl -s -H "Authorization: Bearer $SONAR_TOKEN" \
+            "https://sonarcloud.io/api/autoscan/activation?project=$SONAR_KEY")
+          echo "Etat analyse automatique : $state"
+
+          if echo "$state" | grep -q '"enabled":true'; then
+            echo "::error::L'analyse automatique SonarCloud est active, elle bloque l'analyse CI."
+            echo "::error::Desactive-la : https://sonarcloud.io/project/analysis_method?id=$SONAR_KEY (Automatic Analysis -> OFF)."
+            exit 1
+          fi
+          echo "Analyse automatique inactive : l'analyse CI peut demarrer."
 
       - name: SonarCloud Scan
         if: env.SONAR_TOKEN != ''

@@ -177,6 +177,12 @@ Artifacts produits : `gitleaks-report` (`results.sarif`), `surefire-reports`,
 
 Le job `sonar` est ignoré automatiquement si `SONAR_TOKEN` n'est pas défini.
 
+> ⚠️ **SonarCloud : désactiver l'analyse automatique.** Sur un projet GitHub, SonarCloud
+> active par défaut l'*Automatic Analysis*. Elle entre en conflit avec l'analyse CI
+> (le scanner s'arrête avec le code de sortie 3). Une seule fois, dans
+> **Administration → Analysis Method**, passe **Automatic Analysis** sur *OFF*.
+> Sans cela, le job `sonar` échoue volontairement avec un message explicite.
+
 ---
 
 ## Secrets GitHub à configurer
@@ -192,6 +198,9 @@ Le job `sonar` est ignoré automatiquement si `SONAR_TOKEN` n'est pas défini.
 | `SONAR_PROJECT_KEY` | clé du projet | sonarcloud.io → projet → *Project Information → Key* (souvent `BaayMor_NoteShare-API`) |
 
 `GITHUB_TOKEN` est fourni automatiquement par GitHub : rien à créer.
+
+> ⚠️ **Prérequis SonarCloud** : le projet doit être importé sur sonarcloud.io **et**
+> l'analyse automatique désactivée (*Administration → Analysis Method → Automatic Analysis : OFF*).
 
 > ⚠️ Si tu pousses avec un **Personal Access Token** (et non GitHub Desktop / VS Code),
 > il doit avoir le scope **`workflow`**, sinon GitHub refuse tout commit contenant
