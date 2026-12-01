@@ -11,12 +11,13 @@ COPY src ./src
 RUN mvn -B -q clean package -DskipTests
 
 # --- Etape 2 : image d'execution minimale ------------------------------------
-FROM eclipse-temurin:21-jre-alpine
+# DEMO TP2 : image de base volontairement obsolete (Alpine 3.20, non patchee)
+# et absence de "apk upgrade" => Trivy doit remonter des CVE et faire echouer
+# le pipeline. Sur main : eclipse-temurin:21-jre-alpine + apk upgrade.
+FROM eclipse-temurin:21-jre-alpine-3.20
 
 # Utilisateur non privilegie (bonne pratique securite)
-# apk upgrade : applique les correctifs de securite des paquets Alpine (openssl, etc.)
-RUN apk upgrade --no-cache \
- && addgroup -S app && adduser -S app -G app
+RUN addgroup -S app && adduser -S app -G app
 
 WORKDIR /app
 COPY --from=build /build/target/noteshare-api-*.jar app.jar
