@@ -12,3 +12,18 @@
 # 47351e1 - curl-auth-user   : curl -u avec un jeton lu depuis les secrets
 4d1f1987b4e38e7a9a0aef5dffd78df30b887b5d:.github/workflows/ci.yml:curl-auth-header:169
 47351e1e6d27b3cc25862942192501ebe0d848ef:.github/workflows/ci.yml:curl-auth-user:125
+
+# -----------------------------------------------------------------------------
+# Exception pedagogique (TP2) - secret factice de la branche demo/v1-insecure
+# -----------------------------------------------------------------------------
+# Ce commit est celui de la demonstration "pipeline rouge" (PR #1). La valeur
+# est une chaine de test, sans aucun service reel derriere. Comme le job
+# secrets-scan de main parcourt tous les refs (fetch-depth: 0), le commit de la
+# PR devient visible depuis main : on le documente ici au lieu de le supprimer.
+# La branche demo, elle, ne contient PAS cette exception : sa PR reste rouge.
+# A retirer si la branche/PR de demonstration est supprimee.
+6ba803efc812a29c7ddb505e5a0156abc49811f1:src/main/java/com/baaymor/noteshare/ApiKeyFilter.java:generic-api-key:34
+
+# Ancienne commande curl -u admin:admin dans le README (identifiants Grafana
+# locaux, aucun secret). La ligne a depuis ete reformulee.
+f22d528893ec45c19be8f87525d1103f8104ce97:README.md:curl-auth-user:175

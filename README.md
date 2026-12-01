@@ -172,9 +172,11 @@ sum(rate(noteshare_notes_accessed_total{result="missing"}[5m]))
 Vérification rapide du provisioning :
 
 ```bash
-curl -u admin:admin http://localhost:3001/api/dashboards/uid/noteshare-overview
 curl http://localhost:9090/api/v1/targets   # job noteshare-api = "up"
 ```
+
+Le dashboard est aussi consultable directement (after login Grafana) :
+`http://localhost:3001/api/dashboards/uid/noteshare-overview`.
 
 ---
 
