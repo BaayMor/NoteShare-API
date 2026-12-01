@@ -116,7 +116,8 @@ jobs:
       - name: Compile and test before analysis
         run: mvn -B -ntp clean verify
 
-      # Verifie que le projet existe cote SonarCloud avant de lancer l'analyse
+      # Verifie que le projet existe cote SonarCloud avant de lancer l'analyse.
+      # L'API exige le parametre 'organization' (erreur 400 sinon).
       - name: Check SonarCloud project
         env:
           TOKEN_CHECK: ${{ secrets.SONAR_TOKEN }}
@@ -124,19 +125,42 @@ jobs:
           SONAR_KEY: ${{ secrets.SONAR_PROJECT_KEY }}
         run: |
           echo "organization=$SONAR_ORG projectKey=$SONAR_KEY"
-          AUTH_HEADER="Authorization: Bearer $TOKEN_CHECK"
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "$AUTH_HEADER" \
-            "https://sonarcloud.io/api/projects/search?projects=$SONAR_KEY")
-          echo "SonarCloud API HTTP $code"
-          if [ "$code" != "200" ]; then
-            echo "::error::SonarCloud: HTTP $code (token invalide ou API indisponible)"
-            exit 1
-          fi
-          if ! curl -s -H "$AUTH_HEADER" \
-            "https://sonarcloud.io/api/projects/search?projects=$SONAR_KEY" | grep -q "\"key\":\"$SONAR_KEY\""; then
-            echo "::error::Projet SonarCloud '$SONAR_KEY' introuvable. Importe le depot sur sonarcloud.io puis verifie SONAR_ORGANIZATION / SONAR_PROJECT_KEY."
-            exit 1
-          fi
+          python3 - <<'PY'
+          import json, os, sys, urllib.error, urllib.parse, urllib.request
+
+          token = os.environ["TOKEN_CHECK"].strip()
+          org = os.environ["SONAR_ORG"].strip()
+          key = os.environ["SONAR_KEY"].strip()
+
+          if not token or not org or not key:
+              print("::error::Secret manquant : SONAR_TOKEN, SONAR_ORGANIZATION ou SONAR_PROJECT_KEY est vide.")
+              sys.exit(1)
+
+          query = urllib.parse.urlencode({"organization": org, "projects": key})
+          url = f"https://sonarcloud.io/api/projects/search?{query}"
+          req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+          try:
+              with urllib.request.urlopen(req, timeout=30) as resp:
+                  data = json.load(resp)
+          except urllib.error.HTTPError as exc:
+              body = exc.read().decode("utf-8", "replace")
+              print(f"::error::SonarCloud API HTTP {exc.code} : {body}")
+              sys.exit(1)
+          except Exception as exc:
+              print(f"::error::SonarCloud API injoignable : {exc}")
+              sys.exit(1)
+
+          found = [c["key"] for c in data.get("components", [])]
+          print("Projets retournes :", found or "(aucun)")
+          if key not in found:
+              print(
+                  "::error::Projet SonarCloud '%s' introuvable dans l'organisation '%s'. "
+                  "Importe le depot sur sonarcloud.io puis corrige SONAR_ORGANIZATION / SONAR_PROJECT_KEY."
+                  % (key, org)
+              )
+              sys.exit(1)
+          print(f"Projet SonarCloud '{key}' valide.")
+          PY
 
       - name: SonarCloud Scan
         if: env.SONAR_TOKEN != ''
