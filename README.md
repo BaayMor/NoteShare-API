@@ -39,6 +39,9 @@ pipeline CI/CD sécurisé (Gitleaks, Trivy, SonarCloud) et supervision Prometheu
 
 ## Démarrage rapide
 
+> 🎤 **Pour présenter le projet** : voir [`PRESENTATION.md`](PRESENTATION.md) et les
+> scripts `scripts/start-demo.ps1` / `scripts/stop-demo.ps1` (démarrage complet en une commande).
+
 ### En local
 
 ```bash
@@ -363,6 +366,11 @@ image), il couvre trois couches différentes de la sécurité.
 
 ```
 NoteShare-API/
+├── .gitleaksignore                # faux positifs documentes
+├── PRESENTATION.md                # guide de demonstration
+├── scripts/
+│   ├── start-demo.ps1             # API + Prometheus + Grafana
+│   └── stop-demo.ps1
 ├── .github/workflows/ci.yml     # pipeline 6 jobs
 ├── monitoring/
 │   ├── docker-compose.yml       # Prometheus 9090 + Grafana 3001
