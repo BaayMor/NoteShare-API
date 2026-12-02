@@ -24,6 +24,6 @@
 # A retirer si la branche/PR de demonstration est supprimee.
 6ba803efc812a29c7ddb505e5a0156abc49811f1:src/main/java/com/baaymor/noteshare/ApiKeyFilter.java:generic-api-key:34
 
-# Ancienne commande curl -u admin:admin dans le README (identifiants Grafana
-# locaux, aucun secret). La ligne a depuis ete reformulee.
+# Ancienne ligne de documentation contenant des identifiants Grafana locaux
+# (valeurs par defaut, sans secret), depuis reformulee. Faux positif historique.
 f22d528893ec45c19be8f87525d1103f8104ce97:README.md:curl-auth-user:175
